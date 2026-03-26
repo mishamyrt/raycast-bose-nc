@@ -8,7 +8,7 @@ export default function Command() {
 
   const { isLoading, data: devices = [] } = usePromise(
     async () => {
-      const output = await boseNc(["scan"]);
+      const output = await boseNc(["scan", "--json"]);
       return parseDevices(output);
     },
     [],

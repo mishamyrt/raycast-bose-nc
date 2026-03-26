@@ -5,14 +5,28 @@ const execFileAsync = promisify(execFile);
 
 export const EXEC_TIMEOUT = 10_000;
 export const DEFAULT_MAX_LEVEL = 10;
-export const NC_LEVEL_MAX = 10;
 export const NC_LEVEL_TRANSPARENCY = 0;
 
-const EXTENDED_PATH = `/opt/homebrew/bin:/usr/local/bin:${process.env.HOME}/.local/bin:${process.env.PATH}`;
+export type Capability = "nc_get" | "nc_set" | "nc_off";
+
+const EXTENDED_PATH = `${process.env.HOME}/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/sbin:${process.env.PATH}`;
+
+// eslint-disable-next-line no-control-regex
+const ANSI_RE = /\x1b\[[0-9;]*m/g;
+
+interface ScanEntry {
+  name: string;
+  address: string;
+  product: string;
+  capabilities: Capability[];
+  max_nc_level: number;
+}
 
 export interface Device {
   name: string;
   address: string;
+  capabilities: Capability[];
+  maxNcLevel: number;
 }
 
 export interface NcStatus {
@@ -24,22 +38,19 @@ export interface NcStatus {
 export async function boseNc(args: string[]): Promise<string> {
   const { stdout } = await execFileAsync("bose-nc", args, {
     timeout: EXEC_TIMEOUT,
-    env: { ...process.env, PATH: EXTENDED_PATH },
+    env: { ...process.env, PATH: EXTENDED_PATH, NO_COLOR: "1", TERM: "dumb" },
   });
-  return stdout.trim();
+  return stdout.replace(ANSI_RE, "").trim();
 }
 
-export function parseDevices(output: string): Device[] {
-  if (output.includes("No connected Bose devices found")) {
-    return [];
-  }
-  return output
-    .split("\n")
-    .map((line) => {
-      const match = line.trim().match(/^(.+?)\s+\(([^)]+)\)$/);
-      return match ? { name: match[1], address: match[2] } : null;
-    })
-    .filter((d): d is Device => d !== null);
+export function parseDevices(json: string): Device[] {
+  const entries: ScanEntry[] = JSON.parse(json);
+  return entries.map((e) => ({
+    name: e.name,
+    address: e.address,
+    capabilities: e.capabilities,
+    maxNcLevel: e.max_nc_level,
+  }));
 }
 
 export function parseStatus(output: string): NcStatus {

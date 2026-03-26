@@ -1,15 +1,11 @@
 import { List, ActionPanel, Action, showToast, Toast, Icon, Color } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import {
-  boseNc,
-  parseStatus,
-  DEFAULT_MAX_LEVEL,
-  NC_LEVEL_MAX,
-  NC_LEVEL_TRANSPARENCY,
-  type Device,
-} from "../lib/bose-nc";
+import { boseNc, parseStatus, NC_LEVEL_TRANSPARENCY, type Device } from "../lib/bose-nc";
 
 export function DeviceView({ device }: { device: Device }) {
+  const maxLevel = device.maxNcLevel;
+  const canTurnOff = device.capabilities.includes("nc_off");
+
   const {
     isLoading,
     data: status,
@@ -32,7 +28,7 @@ export function DeviceView({ device }: { device: Device }) {
         optimisticUpdate: () => ({
           enabled: true,
           level,
-          maxLevel: status?.maxLevel ?? DEFAULT_MAX_LEVEL,
+          maxLevel,
         }),
         shouldRevalidateAfter: false,
       });
@@ -52,7 +48,7 @@ export function DeviceView({ device }: { device: Device }) {
         optimisticUpdate: () => ({
           enabled: false,
           level: 0,
-          maxLevel: status?.maxLevel ?? DEFAULT_MAX_LEVEL,
+          maxLevel,
         }),
         shouldRevalidateAfter: false,
       });
@@ -65,9 +61,7 @@ export function DeviceView({ device }: { device: Device }) {
     }
   };
 
-  const statusText = status ? (status.enabled ? `ON — Level ${status.level}/${status.maxLevel}` : "OFF") : "…";
-
-  const maxLevel = status?.maxLevel ?? DEFAULT_MAX_LEVEL;
+  const statusText = status ? (status.enabled ? `ON — Level ${status.level}/${maxLevel}` : "OFF") : "…";
 
   return (
     <List isLoading={isLoading} navigationTitle={device.name} searchBarPlaceholder="Noise cancellation controls">
@@ -77,14 +71,14 @@ export function DeviceView({ device }: { device: Device }) {
           subtitle="Maximum noise cancellation"
           icon={{ source: Icon.SpeakerOff, tintColor: Color.Blue }}
           accessories={
-            status?.enabled && status.level === NC_LEVEL_MAX ? [{ tag: { value: "Active", color: Color.Green } }] : []
+            status?.enabled && status.level === maxLevel ? [{ tag: { value: "Active", color: Color.Green } }] : []
           }
           actions={
             <ActionPanel>
               <Action
                 title="Set Noise Cancellation"
                 icon={Icon.SpeakerOff}
-                onAction={() => setLevel(NC_LEVEL_MAX, "Noise Cancellation")}
+                onAction={() => setLevel(maxLevel, "Noise Cancellation")}
               />
               <LevelActions maxLevel={maxLevel} onSetLevel={setLevel} />
             </ActionPanel>
@@ -110,18 +104,20 @@ export function DeviceView({ device }: { device: Device }) {
             </ActionPanel>
           }
         />
-        <List.Item
-          title="Off"
-          subtitle="Disable noise cancellation"
-          icon={{ source: Icon.XMarkCircle, tintColor: Color.Red }}
-          accessories={status && !status.enabled ? [{ tag: { value: "Active", color: Color.Green } }] : []}
-          actions={
-            <ActionPanel>
-              <Action title="Turn Off" icon={Icon.XMarkCircle} onAction={handleOff} />
-              <LevelActions maxLevel={maxLevel} onSetLevel={setLevel} />
-            </ActionPanel>
-          }
-        />
+        {canTurnOff && (
+          <List.Item
+            title="Off"
+            subtitle="Disable noise cancellation"
+            icon={{ source: Icon.XMarkCircle, tintColor: Color.Red }}
+            accessories={status && !status.enabled ? [{ tag: { value: "Active", color: Color.Green } }] : []}
+            actions={
+              <ActionPanel>
+                <Action title="Turn Off" icon={Icon.XMarkCircle} onAction={handleOff} />
+                <LevelActions maxLevel={maxLevel} onSetLevel={setLevel} />
+              </ActionPanel>
+            }
+          />
+        )}
       </List.Section>
     </List>
   );
