@@ -35,12 +35,22 @@ export interface NcStatus {
   maxLevel: number;
 }
 
-export async function boseNc(args: string[]): Promise<string> {
-  const { stdout } = await execFileAsync("bose-nc", args, {
+const inflight = new Map<string, Promise<string>>();
+
+export function boseNc(args: string[]): Promise<string> {
+  const key = args.join("\0");
+  const existing = inflight.get(key);
+  if (existing) return existing;
+
+  const promise = execFileAsync("bose-nc", args, {
     timeout: EXEC_TIMEOUT,
     env: { ...process.env, PATH: EXTENDED_PATH, NO_COLOR: "1", TERM: "dumb" },
-  });
-  return stdout.replace(ANSI_RE, "").trim();
+  })
+    .then(({ stdout }) => stdout.replace(ANSI_RE, "").trim())
+    .finally(() => inflight.delete(key));
+
+  inflight.set(key, promise);
+  return promise;
 }
 
 export function parseDevices(json: string): Device[] {
